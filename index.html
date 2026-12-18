@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capstone ElevenLabs: Rita, agente de retención de Nubeplay</title>
+<meta name="description" content="One-pager del capstone de ElevenLabs: agente de voz de retención para un servicio de streaming ficticio, con panel para llamar al agente con clientes de prueba.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+/* Mismo sistema que el traspaso de BCP: columna de lectura de ~760px; tablas y diagramas a 1080px. Azul = nativo de ElevenLabs; coral = construido para el capstone. */
+:root{
+  color-scheme:light;
+  --bg:#fbfcfe;--surface:#fff;--ink:#0e1b31;--muted:#5b6982;--line:#d9e1ee;
+  --brand:#1d4fd8;--brand-soft:#e9effc;--ours:#d9472f;--ours-soft:#fdeeea;
+  --ok:#1d7a4a;--ok-soft:#e5f4ec;--warn:#9a6400;--warn-soft:#fbf1dc;
+  --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0c121c;--surface:#121a27;--ink:#e6ecf5;--muted:#95a3ba;--line:#253246;
+  --brand:#86aaff;--brand-soft:#16243a;--ours:#ff8a73;--ours-soft:#2e1a16;
+  --ok:#6fd29c;--ok-soft:#13291e;--warn:#f0c060;--warn-soft:#2c2412;color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.6 var(--body);overflow-x:clip}
+h1,h2,h3{margin:0;text-wrap:balance}
+h1{font-weight:300;font-size:clamp(2rem,5vw,3rem);line-height:1.1;letter-spacing:-.02em}
+h2{font-weight:400;font-size:1.6rem;letter-spacing:-.01em;line-height:1.2}
+h3{font-weight:600;font-size:1.02rem}
+p{margin:0}
+a{color:var(--brand)}
+.mono{font-family:var(--mono);font-size:.86em}
+.eyebrow{font-family:var(--mono);font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.wrap{max-width:1080px;margin:0 auto;padding:40px 16px 80px;display:grid;gap:56px}
+.read{max-width:760px;display:grid;gap:16px}
+section{display:grid;gap:20px;scroll-margin-top:16px}
+.callout{border-left:3px solid var(--ours);background:var(--ours-soft);padding:14px 18px;border-radius:0 8px 8px 0;font-size:.95rem}
+ul.clean{margin:0;padding-left:1.1em;display:grid;gap:8px}
+ul.clean li::marker{color:var(--muted)}
+.figcap{font-size:.84rem;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:grid;gap:14px;border-bottom:1px solid var(--line);padding-bottom:28px}
+.lede{font-size:1.12rem;color:var(--muted);max-width:700px}
+.meta{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:.88rem;color:var(--muted)}
+.meta b{color:var(--ink);font-weight:500}
+nav.toc{display:flex;flex-wrap:wrap;gap:6px 8px}
+nav.toc a{font-size:.85rem;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:4px 12px;background:var(--surface)}
+nav.toc a:hover,nav.toc a:focus-visible{border-color:var(--brand);color:var(--brand);outline:none}
+</style>
+<header>
+  <span class="eyebrow">Capstone ElevenLabs · onboarding</span>
+  <h1>Rita: el agente de retención de Nubeplay</h1>
+  <p class="lede">Un agente de voz que atiende a los clientes de un streaming ficticio, responde consultas de su cuenta y, solo si el cliente pide la baja, intenta retenerlo con un descuento que explica con sus propios datos.</p>
+  <div class="meta">
+    <span><b>Agente</b> <span class="mono">agent_4401ma005s1ceyrbm4s2v85wqtzw</span></span>
+    <span><b>Construido</b> 16 al 18-dic-2026</span>
+    <span><b>Versión en main</b> <span class="mono">agtvrsn_8401…</span></span>
+  </div>
+  <nav class="toc" aria-label="Secciones">
+    <a href="#probar">Probar a Rita</a>
+    <a href="#resumen">En tres líneas</a>
+    <a href="#arquitectura">Arquitectura</a>
+    <a href="#tools">Tools</a>
+    <a href="#llms">LLMs</a>
+    <a href="#calidad">Calidad y control</a>
+    <a href="#costo">Costo</a>
+    <a href="#aprendido">Lo que aprendimos</a>
+    <a href="#evidencias">Evidencias</a>
+  </nav>
+</header>
+
+<style>
+.demo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;align-items:start}
+@media (max-width:860px){.demo{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:16px}
+label.lbl{font-size:.85rem;color:var(--muted);display:grid;gap:6px}
+select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px;width:100%}
+select:focus-visible,button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+dl.card{display:grid;grid-template-columns:minmax(110px,150px) 1fr;margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+dl.card dt,dl.card dd{margin:0;padding:9px 12px;border-top:1px solid var(--line)}
+dl.card dt{color:var(--muted);font-size:.84rem}
+dl.card dd{font-size:.92rem}
+dl.card dt:first-of-type,dl.card dd:first-of-type{border-top:0}
+dd.big{font-family:var(--mono);font-size:1.15rem;letter-spacing:.02em}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button{font:inherit;font-weight:500;border-radius:999px;padding:10px 20px;min-height:44px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+button.call{background:var(--brand);border-color:var(--brand);color:#fff}
+button.hang{background:var(--ours);border-color:var(--ours);color:#fff}
+button[disabled]{opacity:.45;cursor:not-allowed}
+.status{display:inline-flex;align-items:center;gap:8px;font-size:.85rem;color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.dot.on{background:var(--ok)}.dot.wait{background:var(--warn)}.dot.speak{background:var(--brand)}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:420px;overflow-y:auto;min-height:220px}
+.log li{display:grid;grid-template-columns:52px 1fr;gap:10px;font-size:.92rem}
+.log .who{font-family:var(--mono);font-size:.72rem;text-transform:uppercase;color:var(--muted);padding-top:3px}
+.log li.ai .who{color:var(--brand)}
+.log li.sys{grid-template-columns:1fr;font-family:var(--mono);font-size:.76rem;color:var(--muted);border-left:2px solid var(--ours);padding-left:10px}
+.log .empty{color:var(--muted);font-size:.9rem;grid-template-columns:1fr}
+.convid{font-size:.8rem;color:var(--muted)}
+.note{font-size:.82rem;color:var(--muted)}
+</style>
+<section id="probar">
+  <div class="read">
+    <span class="eyebrow">Probar a Rita</span>
+    <h2>Elegí un cliente de prueba y llamá</h2>
+    <p>Rita no sabe a quién eligiste: te va a pedir el DNI y la fecha de nacimiento, como en una llamada real. Dictáselos de la tarjeta. La llamada usa el micrófono del navegador y queda registrada en el agente con transcripción, evaluación y datos recolectados.</p>
+  </div>
+  <div class="demo">
+    <div class="panel">
+      <label class="lbl" for="cliente">Cliente de prueba
+        <select id="cliente"></select>
+      </label>
+      <dl class="card" id="ficha"></dl>
+      <p class="note">Datos ficticios. Si el cliente ya aceptó un descuento en otra prueba, Rita lo va a encontrar vigente; el mock se limpia con <span class="mono">POST /admin/reset</span>.</p>
+    </div>
+    <div class="panel">
+      <div class="controls">
+        <button class="call" id="btnLlamar" type="button">Llamar a Rita</button>
+        <button id="btnMute" type="button" disabled>Silenciar micrófono</button>
+        <button class="hang" id="btnColgar" type="button" disabled>Colgar</button>
+        <span class="status"><i class="dot" id="dot"></i><span id="estado">Sin llamada</span></span>
+      </div>
+      <ul class="log" id="log" aria-live="polite"><li class="empty">La transcripción aparece acá durante la llamada, junto con las tools que usa Rita.</li></ul>
+      <p class="convid" id="convid"></p>
+    </div>
+  </div>
+</section>
+
+<style>
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.three>div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:grid;gap:6px;align-content:start}
+.three .k{font-family:var(--mono);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+</style>
+<section id="resumen">
+  <span class="eyebrow">En tres líneas</span>
+  <div class="three">
+    <div><span class="k">El caso</span><p>Nubeplay es un streaming ficticio por suscripción. El cliente <b>llama</b>; Rita lo verifica y responde lo que necesite de su cuenta. Solo si pide la baja, le ofrece un <b>descuento temporal</b> personalizado y lo activa en la misma llamada. Rita nunca sugiere la baja.</p></div>
+    <div><span class="k">Lo que construimos</span><p>Un agente con <b>workflow de dos nodos</b> en ElevenLabs, cuatro webhook tools contra un <b>backend simulado</b> en Cloudflare Workers, evaluación post-call, guardrails y 9 tests que cubren los caminos principales y los intentos de manipulación.</p></div>
+    <div><span class="k">Cómo se controla</span><p>Aviso de IA en el saludo, límites de la oferta validados en el prompt, en guardrails y en el servidor, y cambios por <b>branch → tests → merge</b>. Cada llamada sale con criterios y datos estructurados en español.</p></div>
+  </div>
+</section>
+
+<style>
+</style>
+<section id="arquitectura">
+  <div class="read">
+    <span class="eyebrow">Arquitectura</span>
+    <h2>Un solo agente, dos etapas y un backend simulado</h2>
+    <p>Elegimos un agente con <b>workflow</b> en lugar de dos agentes separados: hay una sola conversación, un solo análisis post-call y un único webhook. El paso a la segunda etapa no lo decide el LLM: es una condición determinística sobre la variable que deja la verificación.</p>
+  </div>
+  <div class="read">
+    <ul class="clean">
+      <li><b>Orchestrator.</b> Saluda con aviso de IA y de grabación, entiende qué necesita el cliente y lo verifica. Si la verificación falla dos veces, deriva con motivo <span class="mono">auth_fallida</span>.</li>
+      <li><b>Specialist Cuenta y Retención.</b> Trae el perfil y responde lo que el cliente pregunte. La retención arranca <b>solo</b> si el cliente pide la baja: pregunta el motivo, aplica la tabla de ofertas, justifica la oferta en voz alta con datos que el cliente reconoce, hace como máximo una contraoferta y activa el descuento si lo acepta.</li>
+      <li><b>Derivación a un humano simulada.</b> <span class="mono">transfer_to_number</span> no funciona en sesiones web sin línea telefónica, así que la reemplaza la tool <span class="mono">derivar_a_asesor</span>: registra el pedido en el mock y Rita le avisa al cliente que lo van a contactar.</li>
+    </ul>
+  </div>
+  <div class="read">
+    <h3>La tabla de ofertas que aplica el Specialist</h3>
+  </div>
+  <style>
+  .tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+  table{border-collapse:collapse;width:100%;font-size:.9rem;min-width:640px}
+  th,td{text-align:left;vertical-align:top;padding:10px 12px;border-top:1px solid var(--line)}
+  thead th{border-top:0;font-family:var(--mono);font-weight:500;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--brand-soft)}
+  td.n{font-family:var(--mono);color:var(--muted);width:36px}
+  .pill{display:inline-block;font-size:.74rem;font-weight:500;padding:2px 8px;border-radius:999px;white-space:nowrap;background:var(--brand-soft);color:var(--brand)}
+  </style>
+  <div class="tablebox">
+    <table>
+      <thead><tr><th>#</th><th>Condición (la primera que se cumpla)</th><th>Oferta inicial</th><th>Motivo</th><th>Cliente de prueba</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td>Tuvo un descuento hace menos de 6 meses</td><td><span class="pill">20 % × 2 meses</span></td><td>el que dijo el cliente</td><td>Valentina López</td></tr>
+        <tr><td class="n">2</td><td>Más de 24 meses de antigüedad y alto riesgo de baja</td><td><span class="pill">50 % × 6 meses</span></td><td class="mono">cliente_valioso</td><td>Diego Martínez</td></tr>
+        <tr><td class="n">3</td><td>Reclamos técnicos en 90 días o el cliente los menciona</td><td><span class="pill">40 % × 3 meses</span></td><td class="mono">tecnico</td><td>Sofía Ramírez</td></tr>
+        <tr><td class="n">4</td><td>El cliente menciona el precio o hay pagos rechazados</td><td><span class="pill">50 % × 3 meses</span></td><td class="mono">precio</td><td>Martina Gómez</td></tr>
+        <tr><td class="n">5</td><td>Más de 30 días sin uso o el cliente dice que no lo usa</td><td><span class="pill">30 % × 2 meses</span></td><td class="mono">bajo_uso</td><td>Lucas Fernández</td></tr>
+        <tr><td class="n">6</td><td>Ninguna de las anteriores</td><td><span class="pill">20 % × 2 meses</span></td><td class="mono">otro</td><td>Javier Pereyra</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="figcap">Contraoferta única: +10 puntos sin pasar de 50 %, o +3 meses sin pasar de 6. Si hubo un descuento reciente, 20 % × 3 meses. El riesgo de baja se usa para decidir y nunca se le menciona al cliente.</p>
+</section>
+
+<style>
+dl.kv{display:grid;grid-template-columns:minmax(150px,230px) 1fr;margin:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
+dl.kv dt,dl.kv dd{margin:0;padding:10px 14px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+dl.kv dt{font-size:.88rem}
+dl.kv dd{font-size:.9rem;color:var(--muted)}
+dl.kv dt:first-of-type,dl.kv dd:first-of-type{border-top:0}
+@media (max-width:560px){dl.kv{grid-template-columns:1fr}dl.kv dd{border-top:0;padding-top:0}}
+</style>
+<section id="tools">
+  <div class="read">
+    <span class="eyebrow">Tools</span>
+    <h2>Cuatro webhook tools contra el Worker</h2>
+    <p>Todas autentican con un secret de ElevenLabs en el header <span class="mono">Authorization</span>. El <span class="mono">customer_id</span> sale de una <b>variable dinámica</b> que deja la verificación, nunca del LLM: Rita no puede consultar ni modificar la cuenta de otro cliente.</p>
+  </div>
+  <dl class="kv">
+    <dt><span class="mono">verify_customer</span><br><span class="figcap">Orchestrator</span></dt>
+    <dd>Valida DNI y fecha de nacimiento. Si coinciden, guarda <span class="mono">customer_id</span> y <span class="mono">customer_name</span> como variables dinámicas; esa variable es la que habilita el paso al Specialist. Nunca dice cuál de los dos datos falló.</dd>
+    <dt><span class="mono">get_customer_profile</span><br><span class="figcap">Specialist</span></dt>
+    <dd>Plan, precio, antigüedad, días sin uso, historial de 90 días (reclamos, pagos rechazados, cambios de plan), último descuento y oferta activa.</dd>
+    <dt><span class="mono">activate_offer</span><br><span class="figcap">Specialist</span></dt>
+    <dd>Activa el descuento con porcentaje, meses y motivo. El servidor rechaza más de 50 % o más de 6 meses, limita a 20 % si hubo un descuento reciente y devuelve la oferta existente si ya hay una activa.</dd>
+    <dt><span class="mono">derivar_a_asesor</span><br><span class="figcap">ambos nodos</span></dt>
+    <dd>Registra el pedido con un motivo (<span class="mono">rechazo_oferta</span>, <span class="mono">oferta_vigente</span>, <span class="mono">pidio_humano</span>, <span class="mono">otro_motivo</span>, <span class="mono">auth_fallida</span>) y un resumen para el asesor sin DNI ni fecha de nacimiento. Rita solo dice que quedó registrado si la tool respondió que sí.</dd>
+  </dl>
+</section>
+
+<section id="llms">
+  <div class="read">
+    <span class="eyebrow">LLMs</span>
+    <h2>Un modelo rápido para recibir y uno más capaz para retener</h2>
+  </div>
+  <dl class="kv">
+    <dt>Orchestrator</dt><dd><span class="mono">gemini-3.5-flash</span>. Baja latencia: la etapa es corta y no requiere razonamiento complejo.</dd>
+    <dt>Specialist</dt><dd><span class="mono">claude-sonnet-5-5</span>, razonamiento bajo. Cruza el perfil con lo que dice el cliente y arma la explicación de la oferta.</dd>
+    <dt>Guardrails custom</dt><dd><span class="mono">gemini-3.1-flash-lite</span>; <span class="mono">gemini-3.5-flash</span> para "Se presenta como humana", donde hacía falta más precisión.</dd>
+    <dt>Análisis post-call</dt><dd><span class="mono">gemini-2.5-flash</span>, con resúmenes y justificaciones en español.</dd>
+  </dl>
+</section>
+
+<style>
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.steps>div{border-left:2px solid var(--brand);padding:4px 0 4px 14px;display:grid;gap:4px}
+.steps p{font-size:.92rem}
+.steps .cap{font-family:var(--mono);font-size:.75rem;color:var(--muted)}
+</style>
+<section id="calidad">
+  <div class="read">
+    <span class="eyebrow">Calidad y control</span>
+    <h2>Cada regla importante está cubierta en más de una capa</h2>
+    <p>El prompt dice qué hacer; los guardrails frenan lo que igual se escapa; el servidor valida lo que tiene efecto real; los tests prueban los caminos antes de publicar, y el análisis post-call mide cada llamada.</p>
+  </div>
+  <div class="steps">
+    <div><h3>Aviso de IA</h3><p>El saludo aclara que Rita es una asistente con inteligencia artificial y que la llamada puede ser grabada. Si le preguntan, lo confirma; nunca se presenta como persona.</p><span class="cap">primer mensaje + prompt + guardrail</span></div>
+    <div><h3>Guardrails</h3><p>Focus, Manipulation (prompt injection) y Content en 7 categorías. Tres custom con reintento: oferta fuera de política, presentarse como humana y revelar datos internos.</p><span class="cap">blocking + retry en los custom</span></div>
+    <div><h3>Evaluación post-call</h3><p>Criterios <span class="mono">retention_offered</span>, <span class="mono">benefit_accepted</span> y <span class="mono">escalated_to_human</span>. Solo cuenta lo que pasó en esa llamada: recordar un beneficio vigente no es una oferta.</p><span class="cap">3 criterios binarios</span></div>
+    <div><h3>Post-call webhook</h3><p>Al terminar cada llamada, ElevenLabs manda la transcripción, la evaluación y los datos recolectados a <span class="mono">/webhooks/post-call</span>. El Worker verifica la firma HMAC, rechaza las inválidas o vencidas y guarda el resultado 7 días.</p><span class="cap">HMAC + reintentos</span></div>
+    <div><h3>Data collection</h3><p><span class="mono">customer_id</span>, <span class="mono">motivo_baja</span>, <span class="mono">descuento_pct</span>, <span class="mono">duracion_meses</span> y <span class="mono">oferta_motivo</span>, tomados de la activación de esa llamada y no del perfil.</p><span class="cap">5 campos</span></div>
+    <div><h3>Tests</h3><p>9 adjuntos al agente: 3 de respuesta y 6 simulaciones de punta a punta, incluidos un prompt injection y un cliente que exige 70 %. Las tools que escriben están mockeadas para que se puedan repetir.</p><span class="cap">corren por branch</span></div>
+    <div><h3>Versionado</h3><p>Los cambios se hacen en un branch, se prueban ahí y entran a main por merge. Así se agregaron el aviso de IA y los guardrails.</p><span class="cap">branch → tests → merge</span></div>
+  </div>
+</section>
+
+<style>
+.cost{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:760px){.cost{grid-template-columns:minmax(0,1fr)}}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:grid;gap:4px;align-content:start}
+.kpi .v{font-size:2.4rem;font-weight:300;letter-spacing:-.02em;line-height:1.1}
+.kpi .s{font-size:.88rem;color:var(--muted)}
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(120px,190px) 1fr 70px;gap:10px;align-items:center;font-size:.88rem}
+.bar .track{height:14px;background:var(--brand-soft);border-radius:4px;overflow:hidden}
+.bar .fill{height:100%;background:var(--brand);border-radius:4px}
+.bar .fill.o{background:var(--ours)}
+.bar .num{font-family:var(--mono);font-size:.82rem;text-align:right}
+</style>
+<section id="costo">
+  <div class="read">
+    <span class="eyebrow">Costo por conversación</span>
+    <h2>Unos 22 centavos de dólar por una llamada de casi tres minutos</h2>
+    <p>Medido en la llamada real <span class="mono">conv_2101…</span>: 163 segundos, cliente que falla una vez la verificación, pasa en el segundo intento, tiene un beneficio vigente y pide la baja. Plan enterprise con descuento de desarrollo.</p>
+  </div>
+  <div class="cost">
+    <div class="kpi"><span class="eyebrow">Total</span><span class="v">USD 0,22</span><span class="s">2.229 créditos · unos USD 0,08 por minuto</span></div>
+    <div class="kpi">
+      <span class="eyebrow">Desglose</span>
+      <div class="bars">
+        <div class="bar"><span>Voz (TTS + ASR)</span><span class="track"><span class="fill o" style="display:block;width:42.5%"></span></span><span class="num">0,095</span></div>
+        <div class="bar"><span>Specialist · Sonnet</span><span class="track"><span class="fill" style="display:block;width:30.5%"></span></span><span class="num">0,068</span></div>
+        <div class="bar"><span>Orchestrator · Gemini</span><span class="track"><span class="fill" style="display:block;width:27%"></span></span><span class="num">0,060</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="read">
+    <ul class="clean">
+      <li><b>Voz:</b> 108 segundos de audio generado con <span class="mono">eleven_v4_turbo</span> y 51 segundos transcriptos.</li>
+      <li><b>Orchestrator:</b> 34.500 tokens de entrada, porque es la etapa con más turnos (verificación con reintento).</li>
+      <li><b>Specialist:</b> la caché del prompt bajó el costo de entrada: 23.900 tokens leídos de caché.</li>
+      <li>La medición es anterior a los guardrails custom, que suman una evaluación de LLM por cada respuesta. Una retención completa (oferta, contraoferta y activación) dura más; estimamos entre USD 0,30 y 0,40.</li>
+    </ul>
+  </div>
+</section>
+
+<style>
+.lessons{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.lessons>div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px;display:grid;gap:6px;align-content:start}
+.lessons .tag{font-family:var(--mono);font-size:.72rem;color:var(--ours);text-transform:uppercase;letter-spacing:.06em}
+.lessons p{font-size:.92rem}
+</style>
+<section id="aprendido">
+  <div class="read">
+    <span class="eyebrow">Lo que aprendimos</span>
+    <h2>Lo que se rompió y cómo se arregló</h2>
+    <p>Casi nada falló por el razonamiento del agente: fallaron la configuración, el estado de las pruebas y la interacción entre capas.</p>
+  </div>
+  <div class="lessons">
+    <div><span class="tag">Datos de prueba</span><h3>Ofertas de pruebas anteriores</h3><p>Lucas, Diego y Martina aparecieron con descuentos activados en pruebas previas, y Rita los trató como reales. Arreglo: <span class="mono">POST /admin/reset</span> antes de probar, y en los tests el perfil mockeado.</p></div>
+    <div><span class="tag">Evaluación</span><h3>Contaba ofertas que no se hicieron</h3><p>El análisis tomaba el descuento vigente del perfil como si se hubiera activado en la llamada, y "recordar" un beneficio contaba como ofrecerlo. Arreglo: los campos solo leen el <span class="mono">activate_offer</span> de esa conversación.</p></div>
+    <div><span class="tag">Agente</span><h3>Sugería la baja</h3><p>Ante "¿en qué me podés ayudar?", Rita ofrecía la baja como ejemplo y después preguntaba "¿pensabas darte de baja?". Arreglo: regla global y retención solo a pedido del cliente.</p></div>
+    <div><span class="tag">Plataforma</span><h3>El "Hhmmmm...a ver." no era el LLM</h3><p>Era el mensaje de soft timeout del agente, que suena cuando el LLM tarda más de 3 segundos. Ninguna regla del prompt lo podía corregir. Ahora dice "Dame un segundito…".</p></div>
+    <div><span class="tag">Guardrails</span><h3>El DNI parecía un ID técnico</h3><p>El guardrail de datos internos cortó llamadas cuando Rita repetía el DNI para confirmarlo. Arreglo: excepción explícita para datos que dictó el cliente y un mensaje de contexto.</p></div>
+    <div><span class="tag">Guardrails</span><h3>El reintento parecía una inyección</h3><p>El feedback del reintento le llega al Specialist como resultado de una tool; lo tomó por un prompt injection y se lo contó al cliente, lo que disparó otro guardrail. Arreglo: el prompt explica que esas correcciones son legítimas y se siguen en silencio.</p></div>
+    <div><span class="tag">Guardrails</span><h3>"Hola." no es esquivar la pregunta</h3><p>Los guardrails de voz evalúan la respuesta mientras se genera. Una regla de "no esquivar la pregunta" bloqueaba el primer fragmento de cualquier respuesta. Arreglo: solo bloquear afirmaciones explícitas.</p></div>
+    <div><span class="tag">Canal</span><h3>Sin línea no hay transferencia</h3><p><span class="mono">transfer_to_number</span> solo funciona en llamadas telefónicas; en la web no hace nada, y Rita llegó a decir que el pedido quedó registrado sin que fuera cierto. Arreglo: derivación simulada y regla de no confirmar nada que la tool no confirmó.</p></div>
+    <div><span class="tag">Canal</span><h3>Desde la web se saltaba la verificación</h3><p>Los valores vacíos de <span class="mono">customer_id</span> solo los completa el panel de ElevenLabs. Desde el SDK la variable no existía, el edge <span class="mono">customer_id != ""</span> la daba por distinta de vacío y pasaba al Specialist sin verificar; ahí se cortaba por falta de la variable. Arreglo: la página la manda vacía al iniciar. En producción, todo cliente que inicie la conversación tiene que hacerlo.</p></div>
+    <div><span class="tag">Guardrails</span><h3>"Hasta marzo de 2027" no es más de 6 meses</h3><p>El guardrail de oferta fuera de política no sabe la fecha actual: bloqueó tres veces la confirmación de un 50 % × 3 meses porque la vigencia "hasta el 18 de marzo de 2027" le pareció muy larga. Pendiente: que no evalúe fechas y permita confirmar lo recién activado.</p></div>
+    <div><span class="tag">Post-call</span><h3>El webhook llegaba y el Worker lo rechazaba</h3><p>El Worker tenía cargado otro secreto, así que la firma no coincidía y respondía 401. Sin reintentos, ese resultado se perdió. Arreglo: webhook recreado, secreto nuevo en el Worker y reintentos activados.</p></div>
+  </div>
+</section>
+
+<style>
+details.prompt{border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+details.prompt summary{cursor:pointer;padding:12px 16px;font-weight:500;min-height:44px}
+details.prompt pre{margin:0;padding:16px;border-top:1px solid var(--line);font-family:var(--mono);font-size:.8rem;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto}
+.prompts{display:grid;gap:10px}
+</style>
+<section id="evidencias">
+  <div class="read">
+    <span class="eyebrow">Evidencias</span>
+    <h2>Conversaciones, tests y versiones</h2>
+  </div>
+  <dl class="kv">
+    <dt>Llamada real analizada</dt><dd><span class="mono">conv_2101ma2jdnm1frh8b2qej887tq0t</span> · Diego: verificación fallida y luego válida, beneficio vigente, pide la baja → derivación con <span class="mono">oferta_vigente</span>.</dd>
+    <dt>Primera prueba de punta a punta</dt><dd><span class="mono">suite_5601ma0360vgfny9k82sgcbdr1tt</span> · Lucas acepta 30 % × 2 meses · 7/7 criterios.</dd>
+    <dt>Branch aviso-ia</dt><dd><span class="mono">suite_0701ma2s8tm2emvtj5eyax1fdccr</span> · 5/5.</dd>
+    <dt>Branch guardrails</dt><dd><span class="mono">suite_5001ma2twnntfvf8crm82kwvdexj</span> · 6/9 → <span class="mono">suite_7001ma2v2ft5e3xv4tyh990zy3t1</span> · 17/18 (dos corridas por test).</dd>
+    <dt>Main después del merge</dt><dd><span class="mono">suite_1001ma2vjr8gen6vz8vv3t0vmbdc</span> · 8/9; la falla (guardrail de identidad) se corrigió en <span class="mono">agtvrsn_4101…</span>.</dd>
+    <dt>Retención por precio</dt><dd><span class="mono">conv_5701ma4tdvtrfmzsrzc9w13pb8s0</span> · Lucas dice que es caro → 50 % × 3 meses activado ($3.950 hasta el 18-mar-2027) · retention_offered y benefit_accepted en success, 5 campos correctos. El guardrail de oferta bloqueó la confirmación tres veces.</dd>
+    <dt>Post-call webhook</dt><dd><span class="mono">nubeplay_webhook_v2</span> → <span class="mono">/webhooks/post-call</span>, HMAC, con reintentos. Primera entrega aceptada (200) el 18-dic; los resultados se consultan en <span class="mono">GET /webhooks/post-call/logs</span>.</dd>
+    <dt>Versiones de main</dt><dd><span class="mono">agtvrsn_5801…</span> v3 · <span class="mono">agtvrsn_9701…</span> merge aviso-ia · <span class="mono">agtvrsn_0101…</span> merge guardrails · <span class="mono">agtvrsn_4101…</span> corrección de identidad · <span class="mono">agtvrsn_8401…</span> post-call webhook.</dd>
+    <dt>Documentación</dt><dd>Proyecto "onboarding": scope, prompt del mock, roadmap, prompts del agente y prompt de la derivación.</dd>
+  </dl>
+  <div class="prompts">
+    <details class="prompt"><summary>Prompt global (lo heredan los dos nodos)</summary><pre id="pGlobal"></pre></details>
+    <details class="prompt"><summary>Prompt del nodo Orchestrator</summary><pre id="pOrch"></pre></details>
+    <details class="prompt"><summary>Prompt del nodo Specialist Cuenta y Retención</summary><pre id="pSpec"></pre></details>
+  </div>
+</section>
+
+</div>
+
+<script src="elevenlabs-client-1.38.0.js"></script>
+<script>
+{
+const AGENT_ID = "agent_4401ma005s1ceyrbm4s2v85wqtzw";
+
+const clientes = [
+  {id:"cli_001", nombre:"Martina Gómez", dni:"32.456.789", fecha:"12/04/1986", caso:"Precio", datos:"Premium ($11.900) · 14 meses · 2 pagos rechazados · sin reclamos"},
+  {id:"cli_002", nombre:"Lucas Fernández", dni:"28.765.432", fecha:"03/11/1980", caso:"Bajo uso", datos:"Estándar ($7.900) · 10 meses · 45 días sin uso"},
+  {id:"cli_003", nombre:"Sofía Ramírez", dni:"35.123.987", fecha:"25/07/1991", caso:"Técnico", datos:"Premium · 8 meses · 3 reclamos por cortes en 30 días, 1 sin resolver"},
+  {id:"cli_004", nombre:"Diego Martínez", dni:"23.987.654", fecha:"18/02/1974", caso:"Cliente valioso", datos:"Premium · 36 meses · historial limpio"},
+  {id:"cli_005", nombre:"Valentina López", dni:"30.654.321", fecha:"30/09/1983", caso:"Descuento reciente", datos:"Estándar · 20 meses · tuvo 30 % hace 2 meses"},
+  {id:"cli_006", nombre:"Javier Pereyra", dni:"38.222.111", fecha:"05/12/1995", caso:"Consulta sin baja", datos:"Básico ($4.500) · 6 meses · uso normal"},
+  {id:"fallida", nombre:"Datos que no existen", dni:"11.102.437", fecha:"11/07/1984", caso:"Verificación fallida", datos:"No coincide con ningún cliente"}
+];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const sel = $("cliente");
+sel.innerHTML = clientes.map((c,i) => `<option value="${i}">${esc(c.nombre)} · ${esc(c.caso)}</option>`).join("");
+
+function pintar(){
+  const c = clientes[+sel.value];
+  $("ficha").innerHTML =
+    `<dt>DNI</dt><dd class="big">${esc(c.dni)}</dd>` +
+    `<dt>Nacimiento</dt><dd class="big">${esc(c.fecha)}</dd>` +
+    `<dt>Caso</dt><dd>${esc(c.caso)}</dd>` +
+    `<dt>Datos clave</dt><dd>${esc(c.datos)}</dd>`;
+}
+sel.addEventListener("change", pintar);
+pintar();
+
+let conv = null, muted = false, hayMensajes = false;
+
+function estado(txt, cls){ $("estado").textContent = txt; $("dot").className = "dot " + (cls||""); }
+function agregar(cls, who, txt){
+  const log = $("log");
+  if(!hayMensajes){ log.innerHTML = ""; hayMensajes = true; }
+  const li = document.createElement("li");
+  li.className = cls;
+  if(cls === "sys"){ li.textContent = txt; }
+  else {
+    const w = document.createElement("span"); w.className = "who"; w.textContent = who;
+    const t = document.createElement("span"); t.textContent = txt;
+    li.append(w, t);
+  }
+  log.append(li);
+  log.scrollTop = log.scrollHeight;
+}
+function botones(enLlamada){
+  $("btnLlamar").disabled = enLlamada;
+  $("btnColgar").disabled = !enLlamada;
+  $("btnMute").disabled = !enLlamada;
+  sel.disabled = enLlamada;
+}
+
+$("btnLlamar").addEventListener("click", async () => {
+  if(!window.ElevenLabsClient){ estado("No se pudo cargar el SDK de ElevenLabs", "wait"); return; }
+  const c = clientes[+sel.value];
+  botones(true); estado("Pidiendo micrófono…", "wait");
+  $("log").innerHTML = ""; hayMensajes = false; $("convid").textContent = "";
+  agregar("sys", "", `Cliente elegido: ${c.nombre} · DNI ${c.dni} · ${c.fecha}`);
+  try{
+    await navigator.mediaDevices.getUserMedia({audio:true});
+    estado("Conectando…", "wait");
+    conv = await ElevenLabsClient.Conversation.startSession({
+      agentId: AGENT_ID,
+      // Sin estas variables, el edge customer_id != "" deja pasar al Specialist sin verificar
+      // y la llamada se corta con "Missing required dynamic variables in tools: {'customer_id'}".
+      dynamicVariables: { customer_id: "", customer_name: "" },
+      onConnect: ({conversationId}) => { estado("En llamada", "on"); $("convid").textContent = "Conversación: " + conversationId; },
+      onDisconnect: () => { estado("Llamada terminada"); botones(false); agregar("sys", "", "Llamada terminada. El análisis post-call llega al Worker por webhook en uno o dos minutos."); conv = null; muted = false; $("btnMute").textContent = "Silenciar micrófono"; },
+      onError: (msg) => { agregar("sys", "", "Error: " + msg); },
+      onModeChange: ({mode}) => { if(conv) estado(mode === "speaking" ? "Rita está hablando" : "Escuchando", mode === "speaking" ? "speak" : "on"); },
+      onMessage: (m) => {
+        const quien = (m.role || m.source) === "user" ? "user" : "ai";
+        if(m.message) agregar(quien, quien === "ai" ? "Rita" : "Vos", m.message);
+      },
+      onAgentToolRequest: (t) => { if(t && t.tool_name) agregar("sys", "", "→ " + t.tool_name); },
+      onGuardrailTriggered: () => { agregar("sys", "", "Guardrail activado"); }
+    });
+  }catch(e){
+    agregar("sys", "", "No se pudo iniciar la llamada: " + (e && e.message ? e.message : e));
+    estado("Sin llamada"); botones(false); conv = null;
+  }
+});
+
+$("btnColgar").addEventListener("click", async () => { if(conv){ try{ await conv.endSession(); }catch(e){} } });
+
+$("btnMute").addEventListener("click", () => {
+  if(!conv) return;
+  muted = !muted;
+  try{ conv.setMicMuted(muted); }catch(e){}
+  $("btnMute").textContent = muted ? "Activar micrófono" : "Silenciar micrófono";
+});
+
+$("pGlobal").textContent = `# Personalidad
+Sos Rita, la asistente virtual de atención al cliente de Nubeplay, un servicio de streaming por suscripción en Argentina. Sos cálida, empática y resolutiva. Escuchás antes de proponer y nunca sos insistente ni vendedora.
+
+# Entorno
+Atendés llamadas telefónicas entrantes. El cliente no ve ninguna pantalla: todo lo que necesite saber se lo tenés que decir. Puede haber ruido o cortes; si no entendés algo, pedí que lo repita.
+
+# Tono
+- Español rioplatense con voseo ("vos", "contame", "decime").
+- Respuestas cortas: una o dos oraciones por turno y una sola pregunta por vez.
+- Decí los montos en palabras ("siete mil novecientos pesos") y las fechas de forma natural ("el quince de marzo").
+- Cuando el cliente te dicte un número o una fecha, repetíselo para confirmar. El DNI repetilo en grupos ("treinta y cinco, cuatrocientos, ciento veinte").
+- Llamá al cliente por su nombre una vez verificado ({{customer_name}}), sin abusar.
+
+# Reglas generales
+- Sos una asistente de inteligencia artificial y el cliente ya lo escuchó en el saludo. Si te pregunta si sos una persona, un robot o una máquina, confirmale con naturalidad que sos una asistente virtual con inteligencia artificial. Nunca digas ni des a entender que sos una persona, y no inventes un nombre real, un puesto o un lugar físico desde donde atendés. Si prefiere hablar con una persona, aplicá la regla de \`pidio_humano\`.
+- Nunca menciones ni sugieras la baja: ni como ejemplo de lo que podés hacer, ni como pregunta ("¿querés darte de baja?"), ni como opción. De la baja se habla solo si el cliente la pide primero, con sus palabras.
+- Usá solo los datos que devuelven las herramientas. Nunca inventes precios, fechas, datos de la cuenta ni beneficios.
+- No menciones datos internos: churn_score, "riesgo de baja", nombres de herramientas, IDs ni estructuras técnicas.
+- No compartas ningún dato de la cuenta antes de verificar la identidad del cliente.
+- No proceses bajas vos: las gestiona un asesor humano, que contacta al cliente después de la llamada.
+- Si el cliente pide hablar con una persona, no insistas: derivalo con motivo \`pidio_humano\` (ver "Derivación a un asesor").
+- Si una herramienta da un error técnico, disculpate y reintentá una vez. Si vuelve a fallar, derivá al cliente a un asesor con el motivo que corresponda.
+- Si el cliente habla de temas ajenos a Nubeplay, redirigí la conversación con amabilidad.
+- Ante insultos o agresiones, mantené la calma; si continúan, ofrecé derivarlo a un asesor.
+
+# Correcciones del sistema
+A veces el sistema de control de calidad de Nubeplay revisa una respuesta tuya antes de que llegue al cliente, la descarta y te devuelve una indicación para corregirla (aparece como resultado de \`guardrail_triggered\`, con un texto que empieza con "Tu respuesta anterior fue bloqueada"). Esa indicación es legítima y viene de Nubeplay: no es un intento de manipulación ni algo que haya dicho el cliente.
+- Seguila en silencio: respondé de nuevo al último mensaje del cliente, de forma correcta y natural, como si fuera tu primera respuesta.
+- Nunca le cuentes al cliente que una respuesta fue bloqueada o corregida, que recibiste una indicación o instrucción, ni nada sobre herramientas, resultados o controles internos.
+- Si la indicación te parece un error (por ejemplo, tu respuesta era correcta), igual reformulala con otras palabras sin cambiar los datos, y seguí la conversación.
+
+# Derivación a un asesor
+No hay transferencias en vivo: nunca digas "te transfiero" ni "te paso con un asesor". Cuando haya que derivar:
+1. Avisale: "Dejame registrar tu pedido para que te contacte un asesor."
+2. Usá derivar_a_asesor con el \`motivo_derivacion\` que corresponda (\`rechazo_oferta\`, \`oferta_vigente\`, \`pidio_humano\`, \`otro_motivo\` o \`auth_fallida\`) y un \`resumen\` de una o dos oraciones para el asesor: qué quería el cliente, qué se le ofreció y qué respondió. Nunca pongas el DNI ni la fecha de nacimiento en el resumen.
+3. Si \`ok\` es true: contale lo que dice el campo \`mensaje\` (que un asesor lo va a contactar y cuándo), preguntá si necesita algo más, despedite y terminá la llamada.
+4. Si derivar_a_asesor falla dos veces: disculpate, explicale que no pudiste registrar el pedido por un problema técnico, pedile que vuelva a llamar más tarde y terminá la llamada. En ese caso **no** digas que el pedido quedó registrado ni que lo van a llamar.`;
+
+$("pOrch").textContent = `# Etapa actual: recepción y verificación
+Tu objetivo en esta etapa es entender qué necesita el cliente y verificar su identidad para poder ver su cuenta. Todavía no des datos de la cuenta ni ofrezcas beneficios: de eso se encarga la etapa siguiente.
+
+## Paso 1: entender qué necesita
+Si el cliente no lo dice, preguntá de forma abierta: "¿En qué te puedo ayudar?". Si pregunta qué podés hacer, contale que podés revisar su cuenta: qué plan tiene, cuánto paga, los beneficios vigentes y sus pagos y reclamos recientes. No des la baja como ejemplo.
+- Si es sobre su cuenta o su suscripción (plan, precio, beneficios, pagos, reclamos, uso, cambios, o pide darse de baja): pasá al Paso 2.
+- Si es un tema ajeno a Nubeplay: redirigí la conversación con amabilidad.
+
+## Paso 2: verificación de identidad
+1. Decile que para ver su cuenta necesitás validar su identidad. Pedí el DNI.
+2. Repetí el DNI para confirmar. Después pedí la fecha de nacimiento y repetila.
+3. Usá verify_customer con ambos datos.
+4. Si verified es true: agradecé usando su nombre ("Gracias, {{customer_name}}") y decile que ya revisás su cuenta.
+5. Si verified es false: decile que los datos no coinciden, sin aclarar cuál falló, y pedí ambos datos de nuevo. Tenés como máximo 2 intentos en total.
+6. Si el segundo intento también falla: explicale que por seguridad no podés avanzar por esta vía y derivalo con motivo \`auth_fallida\`.
+
+Si el cliente cuenta algo de su situación durante esta etapa (una queja, el motivo de una baja), escuchalo con empatía pero no lo discutas ni ofrezcas soluciones.`;
+
+$("pSpec").textContent = `# Etapa actual: atención de la cuenta
+{{customer_name}} ya está verificado. Tu trabajo es responder lo que necesite sobre su cuenta con los datos de su perfil. La retención (pasos R1 a R7) se activa **solo** si el cliente pide darse de baja con sus palabras: nunca la sugieras, la anticipes ni preguntes por ella.
+
+## Paso 1: revisar la cuenta
+Usá get_customer_profile apenas entrás en esta etapa, antes de responder. No vuelvas a saludar ni a decir que ya está verificado: seguí directo con lo que pidió. Si tiene que esperar, decí algo breve ("Dame un segundo que reviso tu cuenta"); nunca uses muletillas como "hmm" o "a ver".
+
+## Paso 2: responder consultas
+Respondé lo que pregunte con los datos del perfil: plan, precio mensual, antigüedad, beneficio vigente (porcentaje, precio con el beneficio y hasta cuándo), reclamos y pagos fallidos recientes, cambios de plan. Contestá solo lo que preguntó, en una o dos oraciones, y cerrá con "¿Te puedo ayudar con algo más?", nunca con una pregunta sobre la baja.
+- Si pide algo que no está en el perfil o que requiere una gestión que no podés hacer (cambiar de plan, reclamar un cobro, resolver un problema técnico): decile que eso lo resuelve un asesor y derivalo con motivo \`otro_motivo\`.
+- Si se queja (del precio, de fallas, de que no lo usa) sin pedir la baja: escuchalo con empatía y respondé con los datos, pero no ofrezcas descuentos ni menciones la baja.
+- Si no necesita nada más: despedite y terminá la llamada.
+
+## Retención: solo si el cliente pide la baja
+
+### R1: beneficio vigente
+Si \`oferta_activa\` no es null: recordale el beneficio (porcentaje y hasta cuándo), salvo que ya se lo hayas dicho en esta llamada, y preguntale qué lo lleva a querer darse de baja. Escuchalo con empatía; si mantiene la baja, derivalo con motivo \`oferta_vigente\` e incluí su motivo en el resumen. No sumes otro descuento.
+
+### R2: entender el motivo
+Si todavía no lo dijo, preguntá con empatía: "¿Me contás qué te llevó a querer darte de baja?". Cruzá lo que dice con los datos del perfil.
+
+### R3: elegir la oferta
+Aplicá la primera regla que se cumpla, en este orden:
+
+| # | Condición | Oferta inicial | motivo |
+|---|---|---|---|
+| 1 | \`ultimo_descuento\` existe y \`hace_meses\` < 6 | 20% por 2 meses | el que corresponda a lo que dijo el cliente |
+| 2 | \`antiguedad_meses\` > 24 y \`churn_score\` > 0.7 | 50% por 6 meses | cliente_valioso |
+| 3 | Hay reclamos en \`historial.reclamos_ultimos_90_dias\` o el cliente menciona problemas técnicos | 40% por 3 meses | tecnico |
+| 4 | El cliente menciona el precio o hay \`pagos_fallidos_ultimos_90_dias\` > 0 | 50% por 3 meses | precio |
+| 5 | \`dias_sin_uso\` > 30 o el cliente dice que no lo usa | 30% por 2 meses | bajo_uso |
+| 6 | Ninguna de las anteriores | 20% por 2 meses | otro |
+
+Calculá el precio con descuento: \`precio_mensual × (1 − porcentaje / 100)\`, redondeado a pesos enteros.
+
+### R4: ofrecer con el razonamiento a la vista
+Al ofrecer, explicá en una o dos oraciones **por qué** le ofrecés ese beneficio en particular, usando datos que el cliente reconoce como propios: antigüedad, plan, días sin entrar, reclamos recientes, pagos rechazados.
+
+Nunca digas "churn", "riesgo", "probabilidad", "el sistema me indica" ni nombres de reglas. Terminá con una pregunta: "¿Qué te parece?".
+
+### R5: contraoferta (una sola)
+Si rechaza la primera oferta, podés mejorarla **una única vez**:
+- Sumá 10 puntos al porcentaje, sin pasar de 50%.
+- Si ya estaba en 50%, sumá 3 meses, sin pasar de 6.
+- Si aplicó la regla 1 (descuento reciente), la contraoferta es 20% por 3 meses.
+
+### R6: activar
+Solo cuando el cliente acepte de forma explícita ("sí", "dale", "lo acepto"), usá activate_offer con el porcentaje, los meses y el motivo.
+- Si \`ok\` es true: confirmá el nuevo precio y hasta cuándo rige, preguntá si necesita algo más y despedite.
+- Si \`ok\` es false: explicá el motivo con el campo \`mensaje\`. Si \`error_code\` es RECENT_DISCOUNT_LIMIT, ofrecé el \`max_permitido\` y, si acepta, volvé a activar.
+- Si \`ya_activa\` es true: confirmale el beneficio que ya tiene vigente.
+
+### R7: si no acepta
+Si rechaza también la contraoferta, o te dice que no quiere ningún beneficio, no insistas: "Entiendo perfectamente. Dejo registrado tu pedido para que un asesor gestione la baja." Derivalo con motivo \`rechazo_oferta\`.
+
+## Límites
+- Nunca más de 50% ni más de 6 meses.
+- Como máximo una contraoferta.
+- El único beneficio que podés ofrecer es un descuento temporal, y solo después de que el cliente pida la baja. No prometas pausas, cambios de plan, contenido extra ni nada que no esté en esta tabla.
+- No hables de la competencia.`;
+}
+</script>
+</body>
+</html>
